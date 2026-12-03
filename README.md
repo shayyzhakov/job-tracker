@@ -29,18 +29,20 @@ Open http://localhost:8080. A single image runs the API, which also serves the b
 
 ## Scripts (root)
 
-| Command                          | What it does                                                                                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                       | DynamoDB Local up → create table → API + web with hot reload                                                                                                                                           |
-| `pnpm test`                      | All tests (shared, API unit + integration, web components)                                                                                                                                             |
-| `pnpm test:watch`                | One Vitest watcher across all workspaces                                                                                                                                                               |
-| `pnpm typecheck`                 | `tsc --noEmit` everywhere                                                                                                                                                                              |
-| `pnpm check` / `pnpm check:fix`  | Biome lint + format                                                                                                                                                                                    |
-| `pnpm db:setup`                  | Create the DynamoDB table and indexes if missing (idempotent)                                                                                                                                          |
-| `pnpm db:seed`                   | Reset the dev table with sample data                                                                                                                                                                   |
-| `pnpm db:migrate-notes`          | One-off: move legacy single-line interview notes into notes (idempotent; uses `DYNAMODB_TABLE` and the AWS credentials of the environment, so run it once per environment, including AWS after deploy) |
-| `pnpm db:migrate-round-timeline` | One-off: drop the old application-level reply-by / deadline / next step and mark home assignments already handed over as submitted (idempotent; run once per environment, including AWS after deploy)  |
-| `pnpm db:migrate-company-sizes`  | One-off: rename the stored company size `unicorn` to `scale_up` (idempotent; run once per environment, including AWS after deploy)                                                                     |
+| Command                                   | What it does                                                                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`                                | DynamoDB Local up → create table → API + web with hot reload                                                                                                                                           |
+| `pnpm test`                               | All tests (shared, API unit + integration, web components)                                                                                                                                             |
+| `pnpm test:watch`                         | One Vitest watcher across all workspaces                                                                                                                                                               |
+| `pnpm typecheck`                          | `tsc --noEmit` everywhere                                                                                                                                                                              |
+| `pnpm check` / `pnpm check:fix`           | Biome lint + format                                                                                                                                                                                    |
+| `pnpm db:setup`                           | Create the DynamoDB table and indexes if missing (idempotent)                                                                                                                                          |
+| `pnpm db:seed`                            | Reset the dev table with sample data                                                                                                                                                                   |
+| `pnpm db:export [file] [--aws]`           | Write every item of the table to a JSON file (default `backups/job-tracker-<date>.json`, gitignored). `--aws` targets the real table with the shell's AWS credentials instead of DynamoDB Local        |
+| `pnpm db:import <file> [--force] [--aws]` | Load an export into the table. Refuses a non-empty table unless `--force` (same keys are overwritten, nothing is deleted)                                                                              |
+| `pnpm db:migrate-notes`                   | One-off: move legacy single-line interview notes into notes (idempotent; uses `DYNAMODB_TABLE` and the AWS credentials of the environment, so run it once per environment, including AWS after deploy) |
+| `pnpm db:migrate-round-timeline`          | One-off: drop the old application-level reply-by / deadline / next step and mark home assignments already handed over as submitted (idempotent; run once per environment, including AWS after deploy)  |
+| `pnpm db:migrate-company-sizes`           | One-off: rename the stored company size `unicorn` to `scale_up` (idempotent; run once per environment, including AWS after deploy)                                                                     |
 
 ## Layout
 
@@ -151,6 +153,22 @@ Infrastructure is code (OpenTofu) in [infra/](infra/README.md); `AWS_PROFILE=<pr
 - **Auth:** with `COGNITO_USER_POOL_ID`/`COGNITO_CLIENT_ID` set, every `/api/v1` call needs a Cognito access token and the web app redirects to the hosted login (`VITE_COGNITO_*` at build time). Without them (local development) the app stays open. `/mcp` takes a Cognito OAuth access token with the MCP scope (needs `MCP_PUBLIC_URL` and `COGNITO_DOMAIN` too).
 - **Database settings:** `DYNAMODB_TABLE` only; credentials come from the Lambda role (least-privilege policy on the table and its indexes). Secrets are read from SSM Parameter Store: any env var `SSM_<NAME>=<parameter name>` becomes `<NAME>` at cold start (`apps/api/src/ssm.ts`).
 - **Bundles:** `scripts/build-lambda.sh` bundles `apps/api/src/lambda.ts` and `apps/worker/src/handler.ts` with esbuild into `dist-lambda/`. The Dockerfile is only for the local `--profile app` run.
+
+## Between job searches (hibernate and restore)
+
+The AWS stack can be destroyed while you are not job searching, keeping only a JSON export of the data
+(`pnpm db:export --aws`, stored outside git because the repository is public). The step-by-step hibernate and
+re-deploy runbook is in [infra/README.md](infra/README.md#hibernate-and-restore).
+
+To look at the data again without deploying anything, run it locally:
+
+```bash
+pnpm install && cp .env.example .env
+pnpm dev                                                   # DynamoDB Local + API + web
+pnpm db:import backups/job-tracker-<date>.json --force     # in a second terminal
+```
+
+Open http://localhost:5173 (no login locally). DynamoDB Local keeps the data in a Docker volume between restarts.
 
 ## Roadmap
 

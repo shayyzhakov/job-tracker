@@ -27,6 +27,9 @@ jobs:
 
   deploy:
     needs: ci
+    # Skipped while the app is hibernated (no AWS stack): delete the AWS_DEPLOY_ROLE_ARN variable to pause deploys,
+    # set it again to resume. See "Hibernate and restore" in infra/README.md.
+    if: vars.AWS_DEPLOY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     environment: production
     permissions:

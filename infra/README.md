@@ -15,7 +15,7 @@ Why this shape: the UI and API share one HTTPS origin (no CORS), CloudFront's de
 and there is no VPC, NAT, load balancer or server, so everything sits in always-free allowances (Lambda 1M requests/month, DynamoDB 25 GB, CloudFront 1 TB, Cognito 10k users, SSM standard parameters).
 The Lambda Function URL is public but only answers requests that carry the `x-origin-verify` secret CloudFront adds (CloudFront OAC is not used because it makes clients sign POST bodies). Cognito/the MCP token still protect the routes themselves.
 
-Estimated cost: about $0-1/month (the KMS key that encrypts the OpenTofu state is ~$1). A budget alert (default $10) is created for you.
+Estimated cost: about $0-1/month (the KMS key that encrypts the OpenTofu state is ~$1), plus the scout's Anthropic API usage, which is billed by Anthropic. A budget alert (default $70) is created for you. Between job searches, [hibernate](#hibernate-and-restore) the stack.
 
 ## Layout
 
@@ -45,6 +45,7 @@ State lives in S3 (S3-native locking, no DynamoDB) and is additionally encrypted
    ```bash
    cd infra/bootstrap && tofu init && tofu apply
    ```
+
 5. **Your settings:** `cp infra/envs/prod/terraform.tfvars.example infra/envs/prod/terraform.tfvars` and set `owner_email` (Cognito login and budget alerts).
 
 ## Deploy
@@ -56,6 +57,7 @@ AWS_PROFILE=<profile> pnpm deploy:aws
 It runs tests, bundles the Lambdas, shows the OpenTofu plan and asks before applying, uploads the web build, invalidates CloudFront and smoke-tests the result. `--skip-tests` and `--yes` are available.
 
 After the first deploy:
+
 - Cognito emails you a temporary password; open the `app_url` output, sign in, set a permanent password, and add an authenticator app (MFA is optional but recommended).
 - Give the scout its key (never put it in git):
   `aws ssm put-parameter --name /job-tracker/anthropic-api-key --type SecureString --overwrite --value '<key>'`
@@ -68,7 +70,69 @@ After the first deploy:
 - **MCP from Claude:** the endpoint is `<app_url>/mcp` and uses OAuth with Cognito as the authorization server. Add the URL as a custom connector (or `claude mcp add --transport http job-tracker <app_url>/mcp`); the client discovers the endpoints, registers itself via `POST /oauth/register` and sends you to the Cognito sign-in page. There is no token to copy and nothing to register by hand. Set `mcp_enabled = false` in tfvars to switch it off.
 - **Database access:** with your admin SSO profile, e.g. `aws dynamodb query --table-name job-tracker --key-condition-expression "PK = :p" --expression-attribute-values '{":p":{"S":"SCOUT"}}'`; no network path is needed.
 - **Restore:** the table has point-in-time recovery (35 days): `aws dynamodb restore-table-to-point-in-time --source-table-name job-tracker --target-table-name job-tracker-restored --use-latest-restore-time`.
-- **Tear down:** set `db_deletion_protection = false` in tfvars, apply, then `tofu destroy` in `envs/prod`.
+- **Tear down:** see [Hibernate and restore](#hibernate-and-restore) below (export the data first).
+
+## Hibernate and restore
+
+Between job searches the whole stack can be removed so nothing is billed, keeping only a JSON export of the table.
+The export is personal data and the repository is public: keep it out of git (`backups/` is gitignored) and store a
+copy somewhere durable (a synced folder or cloud drive).
+
+### Hibernate (export, then destroy)
+
+```bash
+aws sso login --profile job-tracker
+export AWS_PROFILE=job-tracker AWS_REGION=us-east-1
+
+# 1. Export every item of the prod table to backups/job-tracker-<date>.json (read-only on AWS).
+pnpm db:export --aws
+#    Check the item count it prints, then copy the file somewhere durable.
+
+# 2. Destroy the prod stack (needs infra/envs/prod/terraform.tfvars with owner_email). The Lambda zips are data
+#    sources, so build them first even though nothing is deployed.
+scripts/build-lambda.sh
+pnpm infra:init
+cd infra/envs/prod
+tofu apply -target=module.database.aws_dynamodb_table.this -var db_deletion_protection=false  # unprotect the table only
+tofu destroy -var db_deletion_protection=false
+
+# 3. Optional, for a bill of exactly $0: destroy the bootstrap stack (state bucket, KMS key, CI role).
+#    The bucket is versioned, so empty it (all versions) first; the KMS key is deleted after its 30-day window.
+cd ../../bootstrap && tofu destroy
+```
+
+4. GitHub: delete the `AWS_DEPLOY_ROLE_ARN` Actions variable. The deploy job is skipped while it is unset, so merges to
+   `main` keep running CI without trying to reach AWS.
+5. Remove the job-tracker connector from Claude (its URL dies with the CloudFront distribution) and, if you like,
+   revoke the Anthropic API key the scout used (its SSM copy is destroyed with the stack).
+
+### Restore (next job search)
+
+```bash
+aws sso login --profile job-tracker
+export AWS_PROFILE=job-tracker AWS_REGION=us-east-1
+
+# 1. Only if the bootstrap stack was destroyed: recreate it (see "One-time setup" and "CI/CD" above for the variables),
+#    then set the AWS_DEPLOY_ROLE_ARN GitHub variable to `tofu output ci_role_arn`.
+cd infra/bootstrap && tofu init && tofu apply \
+  -var github_repo=shayyzhakov/job-tracker \
+  -var github_oidc_sub_prefix=repo:shayyzhakov@34414259/job-tracker@1449687239
+cd ../..
+
+# 2. Deploy (infra/envs/prod/terraform.tfvars needs owner_email; copy it from terraform.tfvars.example).
+pnpm infra:init
+pnpm deploy:aws
+
+# 3. Load the data into the new, empty table.
+pnpm db:import backups/job-tracker-<date>.json --aws
+```
+
+Then, as after any first deploy: sign in with the temporary password Cognito emails you, put the Anthropic key in SSM
+(`aws ssm put-parameter --name /job-tracker/anthropic-api-key --type SecureString --overwrite --value '<key>'`) and add
+the MCP connector again with the new `<app_url>/mcp` (the CloudFront domain is new).
+
+To use the data without AWS at all, run the app locally (see the main README): `pnpm dev`, then
+`pnpm db:import backups/job-tracker-<date>.json --force`.
 
 ## Security notes
 
@@ -83,6 +147,7 @@ After the first deploy:
 docker run --rm -v "$PWD/infra:/infra" ghcr.io/opentofu/opentofu:1.10 -chdir=/infra fmt -check -recursive
 docker run --rm -v "$PWD/infra:/infra" ghcr.io/aquasecurity/trivy:latest config /infra
 ```
+
 (or the same with a locally installed `tofu`). Accepted low-severity findings are listed in `.trivyignore`; accepted HIGH findings (no WAF, SSE-S3 on the public SPA bucket) are ignored inline with `#trivy:ignore:` on the resource, with the reason beside it.
 
 ## CI/CD (GitHub Actions)
@@ -99,6 +164,7 @@ docker run --rm -v "$PWD/infra:/infra" ghcr.io/aquasecurity/trivy:latest config 
    cd infra/bootstrap && tofu apply -var github_repo=shayyzhakov/job-tracker -var github_oidc_sub_prefix=repo:shayyzhakov@34414259/job-tracker@1449687239
    tofu output ci_role_arn
    ```
+
 2. GitHub, Settings > Secrets and variables > Actions > **Variables**: `AWS_DEPLOY_ROLE_ARN` (the output above) and `OWNER_EMAIL`. These are not secrets.
 3. Settings > Environments > **production**: enable _Required reviewers_ (you), and under _Deployment branches_ choose _Selected branches_ = `main`.
 4. Settings > Rules > Rulesets > new branch ruleset for `main` (enforcement: active): require a pull request with 1 approval and _Require review from Code Owners_, require status checks `quality` and `infra`, block force pushes and deletions. Only you can approve, so nobody else can land or deploy changes.
