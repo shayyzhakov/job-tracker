@@ -85,7 +85,7 @@ erDiagram
         number durationMinutes "nullable"
         string location "nullable"
         boolean timeUnknown "optional, placeholder time"
-        string debriefedAt "optional, ISO 8601"
+        string debriefedAt "optional, ISO 8601, set by the first note on a held interview or by Done/Skip"
         string nextStep "optional, what to do before the round"
         string replyBy "optional, ISO 8601, employer's reply date after the round"
         string dueAt "optional, ISO 8601, home_assignment only"

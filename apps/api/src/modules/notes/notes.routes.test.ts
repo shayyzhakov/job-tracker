@@ -34,6 +34,30 @@ describe('interview notes API', () => {
       })
     ).json<NoteDto>();
 
+  it('marks a held interview debriefed on its first note, and leaves prep notes on upcoming ones alone', async () => {
+    const { id } = await createApplication(t.app);
+    const past = await addInterview(id, { type: 'phone', scheduledAt: inDays(-3) });
+    const future = await addInterview(id, { type: 'technical', scheduledAt: inDays(4) });
+    const debriefedAt = async (interviewId: string) =>
+      (await getApp(id)).interviews.find((i) => i.id === interviewId)?.debriefedAt;
+
+    await addNote(id, future.id, 'Prep: ask about the team');
+    expect(await debriefedAt(future.id)).toBeNull();
+
+    expect((await getApp(id)).debriefInterviewId).toBeNull(); // the upcoming round is current
+    await addNote(id, past.id, 'Went well');
+    expect(await debriefedAt(past.id)).toEqual(expect.any(String));
+  });
+
+  it('asks for a debrief on the application until a note is added to the held interview', async () => {
+    const { id } = await createApplication(t.app);
+    const past = await addInterview(id, { type: 'phone', scheduledAt: inDays(-3) });
+    expect((await getApp(id)).debriefInterviewId).toBe(past.id);
+
+    await addNote(id, past.id, 'Asked about indexes');
+    expect((await getApp(id)).debriefInterviewId).toBeNull();
+  });
+
   it('adds multi-line notes to past and upcoming interviews and lists them in the detail, newest first', async () => {
     const { id } = await createApplication(t.app);
     const past = await addInterview(id, { type: 'phone', scheduledAt: inDays(-3) });

@@ -53,6 +53,22 @@ function when(date: Date, now: Date, tz: string): string {
   return `${plural(-d, 'day')} ago`;
 }
 
+/**
+ * The held interview that still needs "how did it go" logged, or null: the current round is an
+ * ended live interview, not yet debriefed, and held at least a calendar day ago. Shared by the
+ * Tasks card and the application page banner so they always agree.
+ */
+export function interviewToDebrief(
+  current: { interview: InterviewDto; phase: string } | null,
+  now: Date,
+  tz: string = ACTIONS_TIMEZONE,
+): InterviewDto | null {
+  if (current?.phase !== 'ended') return null;
+  const { interview } = current;
+  if (interview.type === 'home_assignment' || interview.debriefedAt) return null;
+  return dayDiff(new Date(interview.scheduledAt), now, tz) >= 1 ? interview : null;
+}
+
 const ageDays = (since: Date, now: Date, tz: string) => dayDiff(since, now, tz);
 
 export function deriveActions(input: DeriveActionsInput): ActionsDto {
@@ -282,7 +298,7 @@ function evaluateRound(
       });
     }
     const heldAt = new Date(round.scheduledAt);
-    if (!round.debriefedAt && dayDiff(heldAt, now, tz) >= 1) {
+    if (interviewToDebrief(current, now, tz)) {
       return action(
         'debrief',
         'soon',

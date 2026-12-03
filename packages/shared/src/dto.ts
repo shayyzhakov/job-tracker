@@ -70,7 +70,7 @@ export interface InterviewDto {
   location: string | null;
   /** True when the round was created from a status change without a real time; the time is a placeholder. */
   timeUnknown: boolean;
-  /** When the user logged how the interview went (or dismissed the prompt); null until then. */
+  /** When the user logged how the interview went (a note on it once held, or dismissing the prompt); null until then. */
   debriefedAt: string | null;
   /** What to do before this round; current only until the round ends. */
   nextStep: string | null;
@@ -161,6 +161,8 @@ export interface ApplicationDetailDto extends ApplicationDto {
   history: StatusHistoryDto[];
   /** The round whose timeline (next step, due date, reply-by) counts now; null for offers, closed and no rounds. */
   currentRound: CurrentRoundDto | null;
+  /** The held interview still waiting for its "how did it go" note (see `interviewToDebrief`); null when none. */
+  debriefInterviewId: string | null;
 }
 
 export interface UpcomingInterviewDto extends InterviewDto {

@@ -14,6 +14,7 @@ import type {
 import {
   currentRound,
   INTERVIEW_TYPE_ROUND_STATUS,
+  interviewToDebrief,
   isOpenStatus,
   statusGroup,
 } from '@job-tracker/shared';
@@ -259,6 +260,7 @@ export class DynamoApplicationsRepository implements ApplicationsRepository {
       interviewNotes: notes.map(toNoteDto),
       history: history.map(toHistoryDto),
       currentRound: round ? { interviewId: round.interview.id, phase: round.phase } : null,
+      debriefInterviewId: interviewToDebrief(round, now)?.id ?? null,
     };
   }
 

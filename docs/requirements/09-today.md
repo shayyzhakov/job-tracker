@@ -10,18 +10,18 @@ Each open application is in one state: **your move**, **scheduled** (an intervie
 
 ## Rules (defaults live in `packages/shared/src/actions/rules.ts`)
 
-| Situation                         | Whose move | Card                                                                                                                       |
-| --------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| To apply                          | You        | Apply or drop; amber after 3 days, red after 7                                                                             |
-| On hold                           | Nobody     | No card: parked on purpose, so there is no "apply or drop" warning and it never goes stale                                 |
-| Applied                           | Them       | Follow up after 14 days                                                                                                    |
-| Interview stage, no real time yet | You        | Schedule or confirm; amber after 2 days. "They're scheduling" hands over (3-day timer)                                     |
-| Interview upcoming                | Scheduled  | Listed under scheduled                                                                                                     |
-| Interview held, not debriefed     | You, once  | Log how it went, from the day after                                                                                        |
-| After an interview                | Them       | Follow up after 7 days (5 after a final interview)                                                                         |
-| Home assignment not submitted     | You        | Ranked by its due date; amber 3 days after it was received without one; stays your move even if a later round is scheduled |
-| Home assignment submitted         | Them       | Follow up 7 days after its submitted date                                                                                  |
-| Offer                             | You        | Ranked by expiry; red after 5 days without one                                                                             |
+| Situation                         | Whose move | Card                                                                                                                                                                          |
+| --------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| To apply                          | You        | Apply or drop; amber after 3 days, red after 7                                                                                                                                |
+| On hold                           | Nobody     | No card: parked on purpose, so there is no "apply or drop" warning and it never goes stale                                                                                    |
+| Applied                           | Them       | Follow up after 14 days                                                                                                                                                       |
+| Interview stage, no real time yet | You        | Schedule or confirm; amber after 2 days. "They're scheduling" hands over (3-day timer)                                                                                        |
+| Interview upcoming                | Scheduled  | Listed under scheduled                                                                                                                                                        |
+| Interview held, not debriefed     | You, once  | Log how it went, from the day after. Adding a note to the interview (or Done) clears it; the application page shows the same prompt as a banner ([10](10-interview-notes.md)) |
+| After an interview                | Them       | Follow up after 7 days (5 after a final interview)                                                                                                                            |
+| Home assignment not submitted     | You        | Ranked by its due date; amber 3 days after it was received without one; stays your move even if a later round is scheduled                                                    |
+| Home assignment submitted         | Them       | Follow up 7 days after its submitted date                                                                                                                                     |
+| Offer                             | You        | Ranked by expiry; red after 5 days without one                                                                                                                                |
 
 - **Reply-by date.** If the employer gave a date after the current round, it replaces the default timer. It is taken from the current round only (see [13](13-round-timeline.md)), so an earlier round's date stops counting once a later round is scheduled.
 - **Follow-ups.** "Followed up" restarts a 7-day timer. After the second unanswered follow-up the card asks whether to mark the application ghosted.

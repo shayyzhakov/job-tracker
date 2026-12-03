@@ -1,17 +1,40 @@
 import { randomUUID } from 'node:crypto';
-import { DeleteCommand, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { NoteDto } from '@job-tracker/shared';
 import { type Db, isConditionFailed, iso, key, updateExisting } from '../../db/dynamo.js';
-import { type NoteItem, toNoteDto } from '../../db/mappers.js';
+import { type InterviewItem, type NoteItem, toNoteDto } from '../../db/mappers.js';
 
 export class DynamoNotesRepository {
   constructor(private readonly db: Db) {}
 
-  async interviewExists(applicationId: string, interviewId: string): Promise<boolean> {
+  /** The interview's state a new note depends on, or null when it doesn't exist under this application. */
+  async findInterview(
+    applicationId: string,
+    interviewId: string,
+  ): Promise<Pick<InterviewItem, 'scheduledAt' | 'timeUnknown' | 'debriefedAt'> | null> {
     const res = await this.db.doc.send(
       new GetCommand({ TableName: this.db.table, Key: key.interview(applicationId, interviewId) }),
     );
-    return !!res.Item;
+    return (res.Item as InterviewItem | undefined) ?? null;
+  }
+
+  /** Records that the user logged how the interview went (only if not already recorded). */
+  async markDebriefed(applicationId: string, interviewId: string): Promise<void> {
+    const now = iso(new Date());
+    try {
+      await this.db.doc.send(
+        new UpdateCommand({
+          TableName: this.db.table,
+          Key: key.interview(applicationId, interviewId),
+          UpdateExpression: 'SET debriefedAt = :now, updatedAt = :now',
+          ConditionExpression:
+            'attribute_exists(PK) AND (attribute_type(debriefedAt, :null) OR attribute_not_exists(debriefedAt))',
+          ExpressionAttributeValues: { ':now': now, ':null': 'NULL' },
+        }),
+      );
+    } catch (err) {
+      if (!isConditionFailed(err)) throw err;
+    }
   }
 
   async create(applicationId: string, interviewId: string, text: string): Promise<NoteDto> {

@@ -11,13 +11,14 @@ Remember how each interview went: the technical questions asked, new facts about
 1. **Notes attach to an interview, never directly to an application.** An interview has zero or more notes. Notes are independent records, shown newest first.
 2. **A note is multi-line plain text.** There is no title and there are no categories in v1. A note records when it was created and last edited. Empty notes are rejected.
 3. **Add, edit and delete** a note from the interview on the application page. Deleting asks for confirmation.
-4. **Any interview can have notes, whatever its timing.** That includes upcoming interviews (prep, questions to ask, things learned from the recruiter), past ones, and placeholder-time interviews created by a status change. This matches [02](02-contacts-and-interviews.md): an interview is one record, upcoming or past, so nothing gates notes on the interview having happened. A note never changes the interview's Scheduled or Past label or the action queue.
+4. **Any interview can have notes, whatever its timing.** That includes upcoming interviews (prep, questions to ask, things learned from the recruiter), past ones, and placeholder-time interviews created by a status change. This matches [02](02-contacts-and-interviews.md): an interview is one record, upcoming or past, so nothing gates notes on the interview having happened. A note never changes the interview's Scheduled or Past label, and a note on an upcoming interview does not touch the action queue (see 10).
 5. **Notes tab on the application page.** It lists every note of the application in one view, grouped by interview (type and date, newest interview first; newest note first within a group). Each note can be edited or deleted in place. Interviews without notes are not listed. An empty state explains how to add the first note.
 6. **The interview card shows a note count** and opens its notes.
 7. **Replaces the old interview notes field.** The single-line `notes` field is removed from the interview form and API. Existing text is migrated to one note per interview (created time = the interview's last update) so nothing is lost.
 8. **Cascade.** Deleting an interview deletes its notes. Deleting an application deletes all of its notes.
 9. **Claude (MCP).** The assistant can list the notes of an application (grouped by interview), and add, edit and remove a note. `get_application` includes notes. Removing a note is flagged as destructive, like other deletes (see [05](05-claude-integration.md)).
-10. **No side effects elsewhere.** Notes do not affect status, the action queue or gamification. The Tasks "Log how it went" card is unchanged: its "Add notes" button still opens the application, and saving a note does not mark the interview debriefed.
+10. **A note on a held interview is the debrief.** Adding the first note to an interview that has already happened (real time, in the past) marks it debriefed, which clears the "Log how it went" card on Tasks and the banner below. Notes added before the interview (prep) and placeholder-time interviews do not. There is no separate debrief record: `debriefedAt` is only a marker so "needs a debrief" is a cheap check. Otherwise notes do not affect status or gamification. Deleting the note does not un-mark the interview.
+11. **Debrief banner on the application page.** When the current round is a held live interview (not a home assignment) with no debrief, at least a calendar day old (the same rule as the Tasks card), the page shows a banner on top asking how it went, with a text box. Save adds a normal note to that interview; Skip marks it debriefed without a note (like Done on the Tasks card). The server decides when it shows (`debriefInterviewId` on the application detail, via `interviewToDebrief` in `packages/shared`), so it always agrees with the Tasks card.
 
 ## Acceptance criteria
 
@@ -37,7 +38,7 @@ Remember how each interview went: the technical questions asked, new facts about
 
 ## Not included (v1)
 
-Categories or tags, rich text or attachments, search across applications, notes on status steps that have no interview, auto-marking an interview debriefed when a note is saved, and AI summaries of notes.
+Categories or tags, rich text or attachments, search across applications, notes on status steps that have no interview, and AI summaries of notes.
 
 ## Open questions
 

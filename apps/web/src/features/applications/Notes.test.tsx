@@ -140,3 +140,42 @@ describe('interview notes', () => {
     expect(screen.queryByLabelText(/interview notes/i)).not.toBeInTheDocument();
   });
 });
+
+describe('debrief banner', () => {
+  const stale = () =>
+    server.use(
+      http.get('/api/v1/applications/:id', () =>
+        HttpResponse.json(
+          applicationDetail({
+            interviews: [interview('i1', 'phone', '2020-01-01T10:00:00.000Z')],
+            debriefInterviewId: 'i1',
+          }),
+        ),
+      ),
+    );
+
+  it('saves the debrief as a note on that interview', async () => {
+    stale();
+    let body: unknown;
+    server.use(
+      http.post('/api/v1/applications/a1/interviews/i1/notes', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(note('n9', 'i1', 'Went well', '2020-01-02T10:00:00.000Z'), {
+          status: 201,
+        });
+      }),
+    );
+    const { user } = renderDetail();
+    const banner = await screen.findByTestId('debrief-banner');
+    await user.type(within(banner).getByLabelText('How it went'), 'Went well');
+    await user.click(within(banner).getByRole('button', { name: 'Save note' }));
+    await waitFor(() => expect(body).toEqual({ text: 'Went well' }));
+  });
+
+  it('is absent when nothing is waiting for a debrief', async () => {
+    server.use(http.get('/api/v1/applications/:id', () => HttpResponse.json(applicationDetail())));
+    renderDetail();
+    await screen.findByText('Status history');
+    expect(screen.queryByTestId('debrief-banner')).toBeNull();
+  });
+});

@@ -340,7 +340,10 @@ export function useSaveScoutCriteria() {
   });
 }
 
-/** Notes are loaded with the application; writes only refresh the application (no app event, no other queries). */
+/**
+ * Notes are loaded with the application; writes only refresh the application (no app event, no other
+ * queries). Adding a note can also clear a "log how it went" task, so that refreshes the actions too.
+ */
 export function useNoteMutations(applicationId: string) {
   const qc = useQueryClient();
   const refresh = () => qc.invalidateQueries({ queryKey: queryKeys.application(applicationId) });
@@ -350,7 +353,8 @@ export function useNoteMutations(applicationId: string) {
     create: useMutation({
       mutationFn: ({ interviewId, text }: { interviewId: string; text: string }) =>
         api<NoteDto>(base(interviewId), { method: 'POST', json: { text } }),
-      onSuccess: refresh,
+      onSuccess: () =>
+        Promise.all([refresh(), qc.invalidateQueries({ queryKey: queryKeys.actions })]),
     }),
     update: useMutation({
       mutationFn: ({ interviewId, id, text }: { interviewId: string; id: string; text: string }) =>

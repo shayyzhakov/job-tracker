@@ -43,6 +43,7 @@ import { formatDate, formatDateMaybeTime, formatDateTime, formatIls } from '../.
 import { ApplicationForm, toUpdatePayload, valuesFromApplication } from './ApplicationForm';
 import { ContactsSection } from './ContactsSection';
 import { CurrentStep } from './CurrentStep';
+import { DebriefBanner } from './DebriefBanner';
 import { InterviewsSection } from './InterviewsSection';
 import { NotesTab } from './NotesTab';
 import { buildStatusFlow } from './statusFlow';
@@ -273,6 +274,7 @@ export function ApplicationDetailPage() {
     else changeStatus.mutate({ id: app.id, status });
   };
   const steps = buildStatusFlow(app, Date.now());
+  const debriefInterview = app.interviews.find((i) => i.id === app.debriefInterviewId);
   const lastDone = steps.reduce((last, s, i) => (s.scheduled ? last : i), -1);
 
   return (
@@ -318,6 +320,14 @@ export function ApplicationDetailPage() {
           </Button>
         </Group>
       </Group>
+
+      {debriefInterview && (
+        <DebriefBanner
+          key={debriefInterview.id}
+          applicationId={app.id}
+          interview={debriefInterview}
+        />
+      )}
 
       <Slot name="application.detail.top" applicationId={app.id} status={app.status} />
 

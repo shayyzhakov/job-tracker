@@ -126,6 +126,7 @@ export class FakeApplicationsRepository implements ApplicationsRepository {
       interviews: [],
       interviewNotes: [],
       currentRound: null,
+      debriefInterviewId: null,
       history: [
         {
           id: randomUUID(),

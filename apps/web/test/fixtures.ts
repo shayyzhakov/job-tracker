@@ -68,6 +68,7 @@ export const applicationDetail = (
   interviews: [],
   interviewNotes: [],
   currentRound: null,
+  debriefInterviewId: null,
   history: [
     {
       id: 'h1',
