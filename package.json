@@ -16,6 +16,8 @@
     "check:fix": "biome check --write .",
     "db:setup": "pnpm --filter @job-tracker/api db:setup",
     "db:seed": "pnpm --filter @job-tracker/api db:seed",
+    "db:export": "pnpm --filter @job-tracker/api db:export",
+    "db:import": "pnpm --filter @job-tracker/api db:import",
     "db:migrate-notes": "pnpm --filter @job-tracker/api db:migrate-notes",
     "db:migrate-company-sizes": "pnpm --filter @job-tracker/api db:migrate-company-sizes",
     "db:migrate-round-timeline": "pnpm --filter @job-tracker/api db:migrate-round-timeline",

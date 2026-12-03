@@ -15,3 +15,6 @@ terraform.tfvars
 crash.log
 dist-lambda/
 .build/
+
+# Database exports (personal data: never commit; see "Hibernate and restore" in infra/README.md)
+backups/
